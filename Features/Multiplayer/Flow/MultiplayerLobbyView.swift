@@ -683,77 +683,11 @@ struct MultiplayerMorningView: View {
         return playerLookup[id]?.playerName
     }
 
-    private func playerNumber(for id: UUID?, in lookup: [UUID: PublicPlayerInfo]) -> Int? {
-        guard let id else { return nil }
-        return lookup[id]?.playerNumber
-    }
-
-    private func summaryVisiblePlayerNumbers(in record: NightActionRecord, lookup: [UUID: PublicPlayerInfo]) -> Set<Int> {
-        let recentlyEliminatedIDs = Set(record.resultingDeaths)
-        return Set(
-            lookup.values
-                .filter { $0.isAlive || recentlyEliminatedIDs.contains($0.playerId) }
-                .compactMap(\.playerNumber)
-        )
-    }
-
-    private func summaryRoleNumbers(_ recordedNumbers: [Int], visibleNumbers: Set<Int>) -> [Int] {
-        recordedNumbers
-            .filter { visibleNumbers.contains($0) }
-            .sorted()
-    }
-
-    // Helper functions matching local game format
-    private func mafiaSummary(for record: NightActionRecord, lookup: [UUID: PublicPlayerInfo], visibleNumbers: Set<Int>) -> String {
-        let numbers = summaryRoleNumbers(record.mafiaPlayerNumbers, visibleNumbers: visibleNumbers)
-        let mafiaLabel = numbers.isEmpty ? "—" : numbers.map { "#\($0)" }.joined(separator: ", ")
-
-        // Only show target if there are actual mafia actors
-        if !numbers.isEmpty, let targetNumber = playerNumber(for: record.mafiaTargetId, in: lookup) {
-            return "\(mafiaLabel) → #\(targetNumber)"
-        }
-        return mafiaLabel
-    }
-
-    private func policeSummary(for record: NightActionRecord, lookup: [UUID: PublicPlayerInfo], visibleNumbers: Set<Int>) -> String {
-        let numbers = summaryRoleNumbers(record.inspectorPlayerNumbers, visibleNumbers: visibleNumbers)
-        let policeLabel = numbers.isEmpty ? "—" : numbers.map { "#\($0)" }.joined(separator: ", ")
-
-        // Only show target if there are actual police actors
-        if !numbers.isEmpty, let inspectedNumber = playerNumber(for: record.inspectorCheckedId, in: lookup) {
-            return "\(policeLabel) → #\(inspectedNumber)"
-        }
-        return policeLabel
-    }
-
-    private func doctorSummary(for record: NightActionRecord, lookup: [UUID: PublicPlayerInfo], visibleNumbers: Set<Int>) -> String {
-        let numbers = summaryRoleNumbers(record.doctorPlayerNumbers, visibleNumbers: visibleNumbers)
-        let doctorLabel = numbers.isEmpty ? "—" : numbers.map { "#\($0)" }.joined(separator: ", ")
-
-        // Only show target if there are actual doctor actors
-        if !numbers.isEmpty, let protectedNumber = playerNumber(for: record.doctorProtectedId, in: lookup) {
-            return "\(doctorLabel) → #\(protectedNumber)"
-        }
-        return doctorLabel
-    }
-
-    private func killedSummary(for record: NightActionRecord, lookup: [UUID: PublicPlayerInfo], visibleNumbers: Set<Int>) -> String {
-        let deathNumbers = record.resultingDeaths.compactMap { playerNumber(for: $0, in: lookup) }.sorted()
-
-        if !deathNumbers.isEmpty {
-            return deathNumbers.map { "#\($0)" }.joined(separator: ", ")
-        }
-
-        let targetWasSaved = record.targetWasSaved ?? (record.doctorProtectedId == record.mafiaTargetId)
-
-        // No deaths - check if doctor saved someone (only if doctor actually exists!)
-        if let targetNumber = playerNumber(for: record.mafiaTargetId, in: lookup),
-           targetWasSaved,
-           !summaryRoleNumbers(record.doctorPlayerNumbers, visibleNumbers: visibleNumbers).isEmpty {
-            return "None (Doctor saved #\(targetNumber))"
-        }
-
-        return "None"
+    /// The same text on every device. The host's record also holds every role's number and
+    /// target (it drives the bots), but the host may be playing, so none of that is shown.
+    static func killedSummary(for record: NightActionRecord, lookup: [UUID: PublicPlayerInfo]) -> String {
+        let deathNumbers = record.resultingDeaths.compactMap { lookup[$0]?.playerNumber }.sorted()
+        return deathNumbers.isEmpty ? "None" : deathNumbers.map { "#\($0)" }.joined(separator: ", ")
     }
 
     var body: some View {
@@ -805,10 +739,7 @@ struct MultiplayerMorningView: View {
 
     @ViewBuilder
     private func summaryView(for record: NightActionRecord) -> some View {
-        let lookup = playerLookup
-        let visibleNumbers = summaryVisiblePlayerNumbers(in: record, lookup: lookup)
         VStack(alignment: .leading, spacing: 16) {
-            // Night summary with role actions and full player numbers
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     Image(systemName: "moon.stars.fill")
@@ -818,10 +749,7 @@ struct MultiplayerMorningView: View {
                         .foregroundStyle(Design.Colors.textPrimary)
                 }
 
-                summaryRow(title: "Mafia", value: mafiaSummary(for: record, lookup: lookup, visibleNumbers: visibleNumbers))
-                summaryRow(title: "Killed", value: killedSummary(for: record, lookup: lookup, visibleNumbers: visibleNumbers))
-                summaryRow(title: "Police", value: policeSummary(for: record, lookup: lookup, visibleNumbers: visibleNumbers))
-                summaryRow(title: "Doctor", value: doctorSummary(for: record, lookup: lookup, visibleNumbers: visibleNumbers))
+                summaryRow(title: "Killed", value: Self.killedSummary(for: record, lookup: playerLookup))
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)

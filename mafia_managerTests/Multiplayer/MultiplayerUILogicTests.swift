@@ -43,6 +43,25 @@ struct MultiplayerUILogicTests {
         #expect(sorted.dropFirst().allSatisfy { $0.player.playerName == "Unknown Player" })
     }
 
+    /// The host's record names every role, but a host who is playing must not learn more than the others.
+    @Test func theMorningSummaryTellsTheHostNoMoreThanAnyoneElse() throws {
+        let victim = player("Victim", number: 6)
+        let lookup = [victim.playerId: victim]
+        let id = victim.playerId.uuidString
+        func summary(_ deaths: String, extra: String = "") throws -> String {
+            let json = #"{"night_index":0,"is_resolved":true,"resulting_deaths":[\#(deaths)],"timestamp":0\#(extra)}"#
+            let record = try JSONDecoder().decode(NightActionRecord.self, from: Data(json.utf8))
+            return MultiplayerMorningView.killedSummary(for: record, lookup: lookup)
+        }
+        let hostOnly = #","mafia_target_id":"\#(id)","doctor_protected_id":"\#(id)","target_was_saved":true,"#
+            + #""mafia_player_numbers":[2,10],"doctor_player_numbers":[5],"inspector_player_numbers":[12]"#
+
+        #expect(try summary("") == "None")
+        #expect(try summary("", extra: hostOnly) == "None")
+        #expect(try summary("\"\(id)\"") == "#6")
+        #expect(try summary("\"\(id)\"", extra: hostOnly) == "#6")
+    }
+
     @Test func aRequestThatIsNoLongerNeededIsNotAnError() {
         for message in HostTransition.silentMessages {
             #expect(HostTransition.errorMessage(for: serverError(message)) == nil)
