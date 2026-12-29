@@ -1,3 +1,9 @@
+## 2026-12-29 — Multiplayer morning summary no longer shows roles to the host
+
+- The morning summary showed the host the player numbers and targets of the Mafia, Police and Doctor, and who the Doctor saved, even when the host was a player. Other players saw dashes. Every device now shows only who was killed.
+- The rows for the Mafia, Police and Doctor are gone because they were always empty for everyone but the host. Game Over still lists every role. The server still sends the host all roles, because the host client drives the bots.
+- Rollback: revert the commit. No backend or schema change.
+
 ## 2026-11-12 — api_contract 5: PR #6 review fixes
 
 Fixes for the 15 findings of the PR #6 code review, on branch `perf/audit-fixes`. The contract number stays 5; every backend change is additive for a contract-5 app except the vote-draft refusal, which no app build uses.
